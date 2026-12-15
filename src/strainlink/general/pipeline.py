@@ -39,6 +39,7 @@ from ..pipeline import (LazyImages, Progress, ProjectError, _clean, _json_defaul
 from ..strain import compute_strain, fill_displacement_gaps, measures
 from .events import MODE_NAMES, channel_events, zone_events
 from .findings import formation_order, zone_growth
+from .geometry import combine as combine_geometry, measure as measure_geometry
 from .region import object_mask
 from .zones import kinematics
 from ..markers import ColourBrightness, check_dic
@@ -52,6 +53,10 @@ STAGES = ("Loading", "Measuring movement (DIC)", "Strain and localisation zones"
 # around the previous photo's motion.
 DEFAULT_SUBSET_RADIUS_PX = 15
 DEFAULT_STEP_PX = 5
+# The failure-zone geometry is the median over the photos of the final state: the last 5% of the
+# photos (the zone no longer grows there), at most this many (to bound the run time).
+GEOMETRY_END_FRACTION = 0.05
+GEOMETRY_MAX_PHOTOS = 50
 DEFAULT_SEARCH_RADIUS_PX = 10
 DEFAULT_STRAIN_WINDOW = 5
 EDGE_AWARE_STRAIN_ORDER = 2
@@ -191,7 +196,13 @@ def run(project_path: str | Path, progress: Progress | None = None) -> dict:
     timing = _timing(project, sequence.times_s, table, ext, object_series, _first_zone_photo(per_frame))
     timing["sync"]["photo_time_source"] = sequence.time_source
     axis_values = timing["axis"]
-    tracks = _secondary_tracks(per_frame, axis_values)
+    detections = _secondary_tracks(per_frame, axis_values)
+    tracks = _confirmed_zones(detections)
+    object_series["zones"] = _zone_counts(tracks, n)
+    # How far one strain value reaches: half the subset plus half the strain-fit window.
+    resolution_mm = settings.subset_radius * mm_per_px + (int(dic_cfg.get("strain_window", DEFAULT_STRAIN_WINDOW)) // 2) * spacing
+    geometry = _failure_zone_geometry(tracks, fields["gamma"], per_frame, x_mm, z_mm, inside.reshape(grid.shape),
+                                      resolution_mm)
     modes, series, crossing = _zone_summaries(tracks, per_frame, kin, x_mm, z_mm, inside.reshape(grid.shape), n, spacing)
 
     # Markers (optional): an independent check of DIC on this very test.
@@ -264,9 +275,11 @@ def run(project_path: str | Path, progress: Progress | None = None) -> dict:
                            np.clip(np.round(gx).astype(int), 0, mask.shape[1] - 1)[None, :]] < settings.subset_radius
     np.savez_compressed(out_dir / "fields.npz", x_mm=x_mm, z_mm=z_mm, push_mm=axis_values,
                         valid=tracked.valid.reshape((n,) + grid.shape), near_edge=near_edge, **fields)
+    # Only confirmed zones are written: a band seen in a single photo is noise by the onset rule.
+    names = [{id(b): _track_name(tracks, k, b) for b in fb.bands} for k, fb in enumerate(per_frame)]
     (out_dir / "bands.json").write_text(json.dumps(_clean([
-        [{"name": _track_name(tracks, k, b), "label": "zone", "mode": kin[k][id(b)].mode if id(b) in kin[k] else "",
-          "points": b.points.round(3), "width_mm": b.width_mm, "flags": b.flags} for b in fb.bands]
+        [{"name": names[k][id(b)], "label": "zone", "mode": kin[k][id(b)].mode if id(b) in kin[k] else "",
+          "points": b.points.round(3), "width_mm": b.width_mm, "flags": b.flags} for b in fb.bands if names[k][id(b)]]
         for k, fb in enumerate(per_frame)]), default=_json_default), encoding="utf-8")
     frames.to_csv(out_dir / "per_photo.csv", index=False)
     statement = measurement_accuracy(out_dir, project, sequence.paths, sequence.time_source)
@@ -284,12 +297,14 @@ def run(project_path: str | Path, progress: Progress | None = None) -> dict:
         "zones": [{"name": t.name, "mode": modes.get(t.name, ""), "onset": t.onset_mm, "through": crossing.get(t.name),
                    "push_mm": t.delta_mm, "length_mm": [b.length_mm for b in t.bands],
                    "width_mm": [b.width_mm for b in t.bands]} for t in tracks],
+        "unconfirmed_detections": len(detections) - len(tracks),
+        "failure_zone": geometry,
         "object_columns": obj_cols, "sensor_columns": sorted(sensor_cols, key=lambda c: c == timing.get("axis_channel")),
         "correlation": {"findings": [f.as_dict() for f in correlate.ranked(findings)],
                         "events": [asdict(e) for e in s_events + o_events], "warnings": warnings},
         "accuracy": statement,
-        "flags": (_flags(per_frame, timing, sequence.time_source, sequence.paths) + _marker_flags(marker_result)
-                  + accuracy_flags(statement)),
+        "flags": (_flags(per_frame, timing, sequence.time_source, sequence.paths, tracks) + _marker_flags(marker_result)
+                  + _geometry_flags(geometry) + accuracy_flags(statement)),
     })
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=1, default=_json_default), encoding="utf-8")
     report(STAGES[6], 1.0, "Done")
@@ -598,6 +613,73 @@ def _marker_flags(result: dict | None) -> list[str]:
     return flags
 
 
+def _confirmed_zones(tracks: list[BandTrack]) -> list[BandTrack]:
+    """Zones seen in consecutive photos (a confirmed onset), named Z1, Z2... in order of appearance.
+
+    A band seen only in isolated single photos is indistinguishable from noise crossing the
+    detection threshold, so it is not reported as a zone (it is counted in the summary).
+    """
+    kept = sorted((t for t in tracks if np.isfinite(t.onset_mm)), key=lambda t: (t.onset_mm, t.frames[0]))
+    for number, t in enumerate(kept, 1):
+        t.name = f"Z{number}"
+    return kept
+
+
+def _zone_counts(tracks: list[BandTrack], n: int) -> np.ndarray:
+    counts = np.zeros(n)
+    for t in tracks:
+        counts[t.frames] += 1
+    return counts
+
+
+def _geometry_photos(n_photos: int) -> int:
+    """How many photos of the final state the failure-zone geometry is the median of."""
+    return int(np.clip(round(GEOMETRY_END_FRACTION * n_photos), 1, GEOMETRY_MAX_PHOTOS))
+
+
+def _failure_zone_geometry(tracks: list[BandTrack], gamma: np.ndarray, per_frame, x, z, inside,
+                           resolution_mm: float = 0.0) -> dict:
+    """alpha1, alpha2, L and A of the main zone at the end of the test (see geometry.py): measured in
+    each of its last photos and combined, so one noisy photo cannot set the result."""
+    if not tracks:
+        return {"measured": False, "reason": "no confirmed zone"}
+    last = max(t.frames[-1] for t in tracks)
+    # The main zone: the longest band in that photo.
+    zone = max((t for t in tracks if t.frames[-1] == last), key=lambda t: t.bands[-1].length_mm)
+    first = last - _geometry_photos(len(gamma)) + 1
+    measured, reason = [], ""
+    for k, band in zip(zone.frames, zone.bands):
+        if k < first:
+            continue
+        geometry, why = measure_geometry(band, zone.name, k + 1, x, z, inside, gamma[k], per_frame[k].gamma_noise,
+                                         resolution_mm)
+        if geometry is None:
+            reason = why
+        else:
+            measured.append(geometry)
+    if not measured or measured[-1].photo != last + 1:
+        return {"measured": False, "zone": zone.name, "photo": last + 1, "reason": reason}
+    return {"measured": True, **combine_geometry(measured).as_dict()}
+
+
+GEOMETRY_FLAG_TEXT = {
+    "exit-extrapolated": "the band fades before the top surface, so its last {gap:.0f} mm to the surface are a straight "
+                         "continuation of its direction (exit point and L are less certain)",
+    "alpha1-uncertain": "α1 is uncertain (± {a1:.1f}°)",
+    "alpha2-uncertain": "α2 is uncertain (± {a2:.1f}°)",
+    "exit-unbounded": "at the far limit of α2 the band would not meet the surface: L has no upper bound",
+    "edge-assumed": "the band's outer edge could not be measured, so the affected zone uses half the band width",
+}
+
+
+def _geometry_flags(geometry: dict) -> list[str]:
+    if not geometry.get("measured") or not geometry.get("flags"):
+        return []
+    values = {"gap": geometry["exit_gap_mm"], "a1": geometry["alpha1_u95_deg"], "a2": geometry["alpha2_u95_deg"]}
+    reasons = "; ".join(GEOMETRY_FLAG_TEXT[f].format(**values) for f in geometry["flags"] if f in GEOMETRY_FLAG_TEXT)
+    return [f"Failure-zone geometry of {geometry['zone']} (photo {geometry['photo']}): {reasons}."]
+
+
 def _track_name(tracks: list[BandTrack], k: int, band) -> str:
     for t in tracks:
         for kk, b in zip(t.frames, t.bands):
@@ -606,7 +688,7 @@ def _track_name(tracks: list[BandTrack], k: int, band) -> str:
     return ""
 
 
-def _flags(per_frame, timing: dict, time_source: str, photo_paths=()) -> list[str]:
+def _flags(per_frame, timing: dict, time_source: str, photo_paths=(), tracks=()) -> list[str]:
     flags = []
     # Lossy compression biases sub-pixel matching (strong JPEG: ~1% strain bias in testing).
     if time_source == "video":
@@ -637,7 +719,7 @@ def _flags(per_frame, timing: dict, time_source: str, photo_paths=()) -> list[st
         elif frame_gap and sync["offset_sigma_s"] > 0.5 * frame_gap:
             flags.append(f"Photos are matched to the logger only within ±{sync['offset_sigma_s']:.2f} s "
                          f"(photos are {frame_gap:.2f} s apart).")
-    review = sum(1 for fb in per_frame if any(b.flags for b in fb.bands))
+    review = len({k for t in tracks for k, b in zip(t.frames, t.bands) if b.flags})
     if review:
         flags.append(f"{review} photo(s) have zone measurements flagged for review.")
     return flags

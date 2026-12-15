@@ -718,6 +718,15 @@ function renderGeneralCards(s) {
     // Only zones seen in consecutive photos (a confirmed onset) get their own card.
     ...zones.filter((z) => z.onset !== null).slice(0, 3).map((z) => [`${z.name} appears at`, axisText(s, z.onset), `${s.axis.name}${z.through !== null ? " · runs across the object" : ""}`]),
   ];
+  if (s.unconfirmed_detections) cards[5][2] += ` · ${s.unconfirmed_detections} single-photo detection(s) left out as noise`;
+  // Failure-zone geometry (alpha1, alpha2, L, A) of the main zone, when it runs from a side to the top surface.
+  const g = s.failure_zone;
+  if (g && g.measured) {
+    const review = g.flags.length ? "Some of this geometry needs a check: see Review" : "";
+    cards.push(["Failure zone α1 / α2", `${fmt(g.alpha1_deg, 1)}° / ${fmt(g.alpha2_deg, 1)}°`, `± ${fmt(g.alpha1_u95_deg, 1)}° / ± ${fmt(g.alpha2_u95_deg, 1)}° (95%) · ${g.zone}, ${(g.photos_used || []).length > 1 ? `photos ${g.photos_used[0]}–${g.photo}` : `photo ${g.photo}`}`, review],
+      ["Affected zone L", fmt(g.affected_length_mm, 0, "mm"), `± ${fmt(g.affected_length_u95_mm, 0)} mm along the top surface · failure line ${fmt(g.length_mm, 0)} mm`, review],
+      ["Affected zone A", `${fmt(g.affected_area_mm2 / 1e4, 1)} × 10⁴ mm²`, `± ${fmt(g.affected_area_u95_mm2 / 1e4, 1)} · failure line ${fmt(g.area_mm2 / 1e4, 1)} × 10⁴ mm²`, review]);
+  }
   if (s.markers) {
     const m = s.markers;
     cards.push(m.used ? ["DIC vs markers", `${fmt(m.median_px, 3)} px`, `median · ${fmt(m.median_mm * 1000, 1)} µm · ${m.used} markers${m.disagreeing.length ? ` · ${m.disagreeing.length} disagree` : ""}`,

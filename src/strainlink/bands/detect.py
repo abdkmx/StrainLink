@@ -136,6 +136,11 @@ class DetectedBand:
     snr: float
     reached_end: bool           # primary: reached the soil surface
     flags: list[str] = field(default_factory=list)
+    # Where the ridge carries on past the localised band (wider and weaker, but still above
+    # the detection threshold), ordered outwards from points[0] and from points[-1] (mm).
+    # Not part of the band's measurements; used to find where a fading band meets an edge.
+    faint_start: np.ndarray = field(default_factory=lambda: np.empty((0, 2)))
+    faint_end: np.ndarray = field(default_factory=lambda: np.empty((0, 2)))
 
     @property
     def length_mm(self) -> float:
@@ -322,6 +327,7 @@ def detect_bands(
         connected = _drop_stray_ends(points, width, STRAY_GAP_GRID * spacing)
         points, width_profile = points[connected], width_profile[connected]
         rows, cols = rows[connected], cols[connected]
+        on_path = keep[hook_free][connected]
         if len(points) < 2 or _polyline_length(points) < settings.min_length_mm:
             continue
         if width > settings.max_width_mm:
@@ -335,6 +341,11 @@ def detect_bands(
             name="", label="", points=points, width_mm=width, width_profile_mm=width_profile,
             peak_gamma=peak, snr=peak / gamma_noise, reached_end=False,
         )
+        if len(on_path):
+            # The skeleton's own ridge positions: in the faint part the strain profile is too
+            # broad for the half-maximum centre to be defined everywhere.
+            ridge_mm = _to_mm(x, z, path[:, 0].astype(float), path[:, 1].astype(float))
+            band.faint_start, band.faint_end = ridge_mm[:on_path[0]][::-1], ridge_mm[on_path[-1] + 1:]
         _band_flags(band, valid, z, rows, cols, settings, width / spacing, reconstructed)
         bands.append(band)
 
