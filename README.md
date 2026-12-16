@@ -1,20 +1,30 @@
 # StrainLink
 
-Geotechnical digital image correlation (DIC) with sensor fusion and an
-AI correlation engine. It links what the soil does (displacement, strain,
-shear bands from images) to what the sensors record (force, displacement,
-earth pressure) during the same model test.
+Free, open-source digital image correlation (DIC) for laboratory model tests, with automatic
+shear-band measurement and sensor fusion. macOS and Windows. MIT licence.
 
-Status (2026-09-29): first complete version.
-- **Desktop app for macOS:** folder-first wizard, results viewer and
-  shareable report.
-- **Engine:** DIC → strain → shear bands (detection, labelling, tracking,
-  measurements) → sensor import and clock sync → engineering results →
-  AI correlation engine with graded, evidence-backed findings.
-- **Validation:** end-to-end on synthetic tests with known answers (see
-  Validation.md in the docs).
+**Download:** https://abdkmx.github.io/StrainLink/ · **How it works:** [Methods](https://abdkmx.github.io/StrainLink/methods.html)
 
-Runs natively on macOS (Apple Silicon), as well as Windows and Linux.
+## What is standard and what is new
+
+The displacement measurement is standard subset DIC: IC-GN with the ZNSSD criterion, quintic
+B-spline interpolation and incremental tracking. What StrainLink adds is the analysis after the
+strain map, which general DIC programs leave to the user:
+
+- **Band finding:** a multi-scale Hessian ridge filter on the strain map, thresholded against the
+  map's own noise (not a strain cutoff chosen by hand).
+- **Band separation:** a skeleton junction graph splits crossing and touching bands into whole,
+  labelled bands.
+- **Band shape:** straight, log-spiral or composite, chosen by BIC.
+- **Mechanism:** shear band or crack, from the displacement jump across the zone.
+- **Tracking:** each band followed through the test, with a confirmed onset.
+- **Failure-zone geometry:** angles, length, area and width, each with a 95% range.
+- **Review flags** on doubtful results, and an uncertainty on every displacement and strain.
+- **Sensor fusion:** logger clocks matched to the photos; soil-sensor links tested statistically.
+
+Validation on synthetic tests with known answers: 408 of 412 whole-test checks within tolerance,
+with the 4 misses all flagged. See the [Methods page](https://abdkmx.github.io/StrainLink/methods.html)
+for details and limits.
 
 ## Quick start
 
@@ -27,7 +37,5 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/strainlink app                              # or open the app from the command line
 ```
 
-Documentation lives in the shared vault:
-`/Users/neo/Documents/Documentation/StrainLink/`. Start with
-`WorkingPrinciple.md` (how it works, vs Vic-2D/3D), `ProblemStatement.md`
-and `Validation.md`.
+How each step works, its validation and its limits: [Methods](https://abdkmx.github.io/StrainLink/methods.html).
+Questions, corrections and test data are welcome as GitHub issues.

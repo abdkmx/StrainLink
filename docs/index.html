@@ -101,6 +101,21 @@ summary::after { content:"+"; color:var(--muted); font-weight:400; font-size:22p
 details[open] summary::after { content:"–"; }
 details p { margin:10px 0 0; color:var(--muted); font-size:15.5px; }
 
+.diff-lead { background:#fff4e6; border:1px solid #ffe0c2; border-radius:12px; padding:16px 20px; color:var(--ink); font-size:16px; margin:0 0 28px; max-width:860px; }
+.figure { border:1px solid var(--line); border-radius:14px; background:#fff; padding:14px; margin:0 0 14px; }
+.figure img { width:100%; height:auto; display:block; border-radius:8px; }
+.caption { font-size:14px; color:var(--muted); margin:6px 4px 0; }
+.ctable { width:100%; border-collapse:collapse; font-size:15px; margin-top:8px; }
+.ctable th, .ctable td { text-align:left; padding:12px 14px; border-bottom:1px solid var(--line); vertical-align:top; }
+.ctable th { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:700; background:var(--soft); }
+.ctable td:first-child { font-weight:600; color:var(--ink); width:26%; }
+.ctable .no { color:var(--muted); }
+.ctable .yes { color:#15803d; }
+.results { display:grid; grid-template-columns: repeat(4, 1fr); gap:12px; margin:22px 0 0; }
+.result { border:1px solid var(--line); border-radius:12px; padding:16px; background:#fff; }
+.result b { display:block; font-size:22px; color:var(--ink); } .result span { font-size:13.5px; color:var(--muted); }
+.anim { display:grid; grid-template-columns: 1.35fr 1fr; gap:28px; align-items:center; margin-top:40px; }
+.anim ol { margin:0; padding-left:20px; color:var(--body); } .anim li { margin:8px 0; }
 .cta { background:var(--navy); color:#cbd5e1; border-radius:20px; padding:56px; display:flex; align-items:center; justify-content:space-between; gap:32px; }
 .cta h2 { color:#fff; margin:0 0 8px; }
 .cta p { margin:0; }
@@ -116,6 +131,7 @@ footer nav a { color:var(--muted); margin-left:22px; }
   .features { grid-template-columns:1fr 1fr; }
   .flow { grid-template-columns:1fr 1fr; } .step:nth-child(3) { border-left:none; } .step:nth-child(n+3) { border-top:1px solid var(--line); }
   .facts .wrap { grid-template-columns:1fr 1fr; } .fact:nth-child(3) { border-left:none; }
+  .results { grid-template-columns:1fr 1fr; } .anim { grid-template-columns:1fr; } .ctable td:first-child { width:auto; }
   h1 { font-size:38px; } .fact { padding:22px 16px; } .fact b { font-size:21px; } .nav-links a:not(.nav-cta) { display:none; } .cta { flex-direction:column; align-items:flex-start; padding:36px; }
 }
 @media (max-width: 560px) { .features, .flow { grid-template-columns:1fr; } .step { border-left:none; border-top:1px solid var(--line); } .step:first-child { border-top:none; } }
@@ -129,7 +145,7 @@ footer nav a { color:var(--muted); margin-left:22px; }
       <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#0f172a"/><path d="M5 19 C 10 18, 14 14, 21 6" stroke="#f08c00" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="8" cy="9" r="1.6" fill="#94a3b8"/><circle cx="14" cy="19" r="1.6" fill="#94a3b8"/><circle cx="19" cy="15" r="1.6" fill="#94a3b8"/></svg><span>Strain<b>Link</b></span>
     </a>
     <nav class="nav-links">
-      <a href="#features">Features</a><a href="#workflow">Workflow</a><a href="#accuracy">Accuracy</a><a href="#faq">FAQ</a>
+      <a href="#different">What's different</a><a href="methods.html">Methods</a><a href="#workflow">Workflow</a><a href="#accuracy">Accuracy</a><a href="#faq">FAQ</a>
       <a href="https://github.com/abdkmx/StrainLink">GitHub</a>
       <a class="nav-cta" href="#download">Download</a>
     </nav>
@@ -200,6 +216,61 @@ footer nav a { color:var(--muted); margin-left:22px; }
     <div class="fact"><b>MIT</b><span>open source: code, tests and validation scripts</span></div>
   </div>
 </div>
+
+<section id="different">
+  <div class="wrap">
+    <div class="kicker">What's different</div>
+    <h2>Other DIC programs stop at the strain map. StrainLink measures the failure.</h2>
+    <p class="diff-lead">To be clear about what is standard: StrainLink's image-matching core is the well-established
+      <b>IC-GN subset DIC</b> algorithm, the same family used by Ncorr, DICe and most commercial programs. What is new is
+      everything after the strain map: the bands are found, separated, measured and tracked through the test automatically, with an
+      uncertainty and a review flag on every result.</p>
+
+    <div class="figure">
+      <img src="img/compare.png" alt="Three panels: a raw strain map, hand thresholds giving different answers, and StrainLink's labelled, measured bands" loading="lazy">
+      <p class="caption">One photo from a synthetic retaining-wall test with known answers (wall pushed 60 mm). <b>1</b> The strain map any DIC program
+        produces. <b>2</b> The usual next step, picking a strain cutoff by hand: a low cutoff picks up noise, a high one loses band R1, and the band
+        width depends on the cutoff chosen. <b>3</b> StrainLink finds both bands, separates them where they meet, and measures them.</p>
+    </div>
+
+    <div class="results">
+      <div class="result"><b>55 / 55</b><span>known-answer checks within tolerance on this test</span></div>
+      <div class="result"><b>9.9° ± 0.3°</b><span>lift-off angle found (true 9.7°)</span></div>
+      <div class="result"><b>679 mm</b><span>impacted length found (true 680 mm)</span></div>
+      <div class="result"><b>±0.2 mm</b><span>when the band tip reached each pressure cell (5 cells)</span></div>
+    </div>
+
+    <div class="anim">
+      <div class="figure" style="margin:0"><img src="img/formation.webp" alt="Animation: shear bands forming as the wall is pushed, with StrainLink's live measurements" loading="lazy"></div>
+      <div>
+        <h3 style="margin:0 0 8px;color:var(--ink);font-size:20px">Followed through the whole test</h3>
+        <ol>
+          <li>No band while strain is still spread out.</li>
+          <li><b>Band 1</b> is first seen at 8 mm of push and confirmed in the next photo, so one noisy photo can't set the onset.</li>
+          <li>It reaches the surface at 15 mm; from then on its length and area are measured in every photo.</li>
+          <li><b>R1</b> appears at 16 mm and keeps its own identity, even where it meets band 1.</li>
+        </ol>
+      </div>
+    </div>
+
+    <h3 style="margin:48px 0 6px;color:var(--ink);font-size:22px">Step by step, compared with typical DIC software</h3>
+    <table class="ctable">
+      <tr><th>Step</th><th>Typical DIC software</th><th>StrainLink</th></tr>
+      <tr><td>Displacement and strain</td><td>IC-GN or similar subset DIC</td><td>The same standard IC-GN, plus an uncertainty (95% range) on every value</td></tr>
+      <tr><td>Finding the bands</td><td class="no">By eye, or with a strain cutoff you choose</td><td class="yes">Automatic: a multi-scale ridge filter that responds to narrow bands, not spread-out strain</td></tr>
+      <tr><td>Bands that cross or meet</td><td class="no">Merge into one blob</td><td class="yes">Separated into whole bands and labelled by where they start</td></tr>
+      <tr><td>Shape of the band</td><td class="no">Not reported</td><td class="yes">Straight, log-spiral or both, chosen by a statistical test</td></tr>
+      <tr><td>Shear band or crack?</td><td class="no">Judged by eye</td><td class="yes">Measured from how the two sides move: sliding or opening</td></tr>
+      <tr><td>When it formed</td><td class="no">Scroll through the photos</td><td class="yes">Onset found automatically and confirmed in consecutive photos</td></tr>
+      <tr><td>Failure-zone geometry</td><td class="no">Measured by hand on a plot</td><td class="yes">Angles, length, area and width, each with a 95% range</td></tr>
+      <tr><td>Doubtful results</td><td class="no">Shown like any other number</td><td class="yes">Flagged for review; never shown as fact</td></tr>
+      <tr><td>Sensors (load, pressure)</td><td class="no">Plotted separately</td><td class="yes">Clocks matched to the photos; links to the bands tested statistically</td></tr>
+    </table>
+    <p class="caption" style="margin-top:10px">"Typical" is based on the public documentation of general-purpose 2D DIC programs such as Ncorr, DICe, µDIC and GeoPIV-RG,
+      which report displacement and strain fields. If a program you use already does one of these steps, please tell us so we can correct this table.
+      <a href="methods.html">Read how each step works →</a></p>
+  </div>
+</section>
 
 <section id="features">
   <div class="wrap">

@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Methods · StrainLink</title>
+<meta name="description" content="How StrainLink works: standard IC-GN subset DIC, then automatic shear-band detection, separation, shape, mechanism, tracking and failure-zone geometry, each with an uncertainty and validated against known answers.">
+<style>
+:root { --ink:#0f172a; --body:#334155; --muted:#64748b; --line:#e2e8f0; --soft:#f8fafc; --accent:#e8590c; --blue:#1d4ed8; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { margin:0; font-family: Inter, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color:var(--body); background:#fff; line-height:1.65; -webkit-font-smoothing:antialiased; }
+a { color:var(--blue); text-decoration:none; } a:hover { text-decoration:underline; }
+.nav { position:sticky; top:0; z-index:10; background:rgba(255,255,255,.9); backdrop-filter:saturate(180%) blur(10px); border-bottom:1px solid var(--line); }
+.nav .in { max-width:1120px; margin:0 auto; padding:0 28px; display:flex; align-items:center; justify-content:space-between; height:64px; }
+.brand { display:flex; align-items:center; gap:10px; font-weight:700; color:var(--ink); font-size:18px; } .brand:hover { text-decoration:none; } .brand b { color:var(--accent); }
+.nav-links { display:flex; gap:26px; font-size:15px; } .nav-links a { color:var(--body); }
+.layout { max-width:1120px; margin:0 auto; padding:0 28px; display:grid; grid-template-columns: 220px 1fr; gap:48px; }
+.toc { position:sticky; top:88px; align-self:start; padding-top:48px; font-size:14px; }
+.toc a { display:block; color:var(--muted); padding:4px 0; } .toc a:hover { color:var(--ink); text-decoration:none; }
+.toc b { display:block; color:var(--ink); margin-bottom:8px; font-size:12px; letter-spacing:.08em; text-transform:uppercase; }
+main { padding:48px 0 80px; max-width:760px; }
+.kicker { font-size:13px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
+h1 { font-size:40px; letter-spacing:-1.2px; color:var(--ink); line-height:1.1; margin:8px 0 14px; }
+h2 { font-size:26px; letter-spacing:-.5px; color:var(--ink); margin:56px 0 10px; padding-top:8px; }
+h3 { font-size:18px; color:var(--ink); margin:26px 0 6px; }
+.lead { font-size:18px; color:var(--muted); }
+.note { background:#fff4e6; border:1px solid #ffe0c2; border-radius:12px; padding:14px 18px; color:var(--ink); }
+.std { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:999px; vertical-align:middle; margin-left:8px; }
+.std.s { background:#f1f5f9; color:#475569; } .std.n { background:#dcfce7; color:#166534; }
+.steps { display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; margin:22px 0; }
+.steps figure { margin:0; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:#fff; }
+.steps img { width:100%; display:block; }
+.steps figcaption { font-size:13px; padding:8px 10px; color:var(--muted); } .steps figcaption b { color:var(--ink); }
+code, .m { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:13.5px; background:#f1f5f9; border:1px solid var(--line); border-radius:5px; padding:1px 6px; }
+.eq { font-family: "Cambria Math", "STIX Two Math", Georgia, serif; font-size:17px; background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin:10px 0; color:var(--ink); }
+table { width:100%; border-collapse:collapse; font-size:14.5px; margin:12px 0; }
+th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--soft); font-size:12.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+dl.gloss dt { font-weight:700; color:var(--ink); margin-top:12px; } dl.gloss dd { margin:2px 0 0; }
+footer { border-top:1px solid var(--line); padding:32px 28px 48px; font-size:14px; color:var(--muted); text-align:center; }
+@media (max-width: 900px) { .layout { grid-template-columns:1fr; } .toc { display:none; } .steps { grid-template-columns:1fr 1fr; } h1 { font-size:32px; } .nav-links a.hide { display:none; } }
+</style>
+</head>
+<body>
+<header class="nav"><div class="in">
+  <a class="brand" href="index.html"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#0f172a"/><path d="M5 19 C 10 18, 14 14, 21 6" stroke="#f08c00" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="8" cy="9" r="1.6" fill="#94a3b8"/><circle cx="14" cy="19" r="1.6" fill="#94a3b8"/><circle cx="19" cy="15" r="1.6" fill="#94a3b8"/></svg><span>Strain<b>Link</b></span></a>
+  <nav class="nav-links"><a href="index.html#different">What's different</a><a class="hide" href="index.html#accuracy">Accuracy</a><a href="https://github.com/abdkmx/StrainLink">GitHub</a><a href="index.html#download">Download</a></nav>
+</div></header>
+
+<div class="layout">
+<aside class="toc">
+  <b>On this page</b>
+  <a href="#overview">Overview</a>
+  <a href="#dic">1 · DIC core</a>
+  <a href="#uncertainty">2 · Uncertainty</a>
+  <a href="#ridge">3 · Finding bands</a>
+  <a href="#separate">4 · Separating bands</a>
+  <a href="#measure">5 · Measuring a band</a>
+  <a href="#shape">6 · Band shape</a>
+  <a href="#mechanism">7 · Shear or crack</a>
+  <a href="#track">8 · Tracking</a>
+  <a href="#geometry">9 · Failure-zone geometry</a>
+  <a href="#flags">10 · Review flags</a>
+  <a href="#sensors">11 · Sensors</a>
+  <a href="#validation">Validation</a>
+  <a href="#limits">Limits</a>
+  <a href="#glossary">Glossary</a>
+</aside>
+
+<main>
+<div class="kicker">Methods</div>
+<h1>How StrainLink works</h1>
+<p class="lead">From photos to measured failure zones: what each step does, which parts are standard, which are new, and how each is checked.</p>
+
+<p class="note"><b>In one sentence:</b> the displacement measurement is standard subset DIC (IC-GN); StrainLink's contribution is the
+analysis after it, which turns a strain map into measured, tracked shear bands with an uncertainty and a review flag on every number.
+Steps marked <span class="std s">standard</span> follow published methods; steps marked <span class="std n">StrainLink</span> are this program's own.</p>
+
+<h2 id="overview">Overview</h2>
+<p>Every step below runs on the same photo (a synthetic retaining-wall test, wall pushed 60 mm, with exactly known answers).</p>
+<div class="steps">
+  <figure><img src="img/step_photo.png" alt="Speckled soil photo with a visible sheared band" loading="lazy"><figcaption><b>Photo.</b> The soil seen through the glass; the wall is on the left.</figcaption></figure>
+  <figure><img src="img/step_strain.png" alt="Shear strain map" loading="lazy"><figcaption><b>1 · Strain map</b> from DIC (standard).</figcaption></figure>
+  <figure><img src="img/step_ridge.png" alt="Ridge filter response" loading="lazy"><figcaption><b>3 · Ridge filter.</b> Narrow bands light up; spread-out strain does not.</figcaption></figure>
+  <figure><img src="img/step_crest.png" alt="Crest lines of the ridges" loading="lazy"><figcaption><b>4 · Crest lines,</b> including a small stray piece that is removed next.</figcaption></figure>
+  <figure><img src="img/step_bands.png" alt="Two labelled bands" loading="lazy"><figcaption><b>4 · Whole bands,</b> separated where they meet and labelled.</figcaption></figure>
+  <figure><img src="img/step_measure.png" alt="Measured lift-off angle, length and area" loading="lazy"><figcaption><b>5–9 · Measured:</b> angle, length, area, width, shape.</figcaption></figure>
+</div>
+
+<h2 id="dic">1 · DIC core <span class="std s">standard</span></h2>
+<p>The photo is divided into small square <b>subsets</b> of speckle. Each subset is found again in the next photo by the
+<b>IC-GN</b> (inverse compositional Gauss-Newton) algorithm, which adjusts the subset's position and its stretch and shear
+(a first-order shape function) until the grey levels match best. The match is scored with <b>ZNSSD</b> (zero-normalised sum of
+squared differences), which ignores changes in brightness and contrast. Sub-pixel grey levels come from quintic B-spline interpolation.</p>
+<ul>
+  <li>Subsets 21 × 21 px for wall tests and 31 × 31 px for general tests, every 5 px (both adjustable).</li>
+  <li><b>Incremental tracking:</b> when the match quality drops, the reference photo is updated, and lost points are re-seeded from their neighbours' motion, so large deformation in a band can still be followed.</li>
+  <li><b>Edge-aware subsets:</b> a subset that overlaps the wall, a hole or a crack face uses only the pixels on the material, so the displacement next to an edge is not pulled towards zero.</li>
+  <li><b>Strain:</b> a plane is fitted to the displacements over 5 × 5 points, and the Hencky (logarithmic) strain is computed. The map shown is the maximum shear strain:</li>
+</ul>
+<div class="eq">γ<sub>max</sub> = ε<sub>1</sub> − ε<sub>2</sub> &nbsp;&nbsp;(difference of the two principal strains)</div>
+<p>Benchmark: on the DIC Challenge 2D images (exact known shifts) the RMS displacement error is 0.01 px or less on clean images.</p>
+
+<h2 id="uncertainty">2 · Uncertainty on every value <span class="std n">StrainLink</span></h2>
+<p>The random error at each point is estimated from the analysis itself: the fine-scale scatter of the field about its own smooth trend.
+On a suite of 20 cases with exact answers (clean, noisy, low contrast, blurred, compressed, several file formats), 2.5 × the local scatter
+contained the true strain error for at least 95% of points in every case, so that multiple gives the reported 95% range. Validated
+allowances for the systematic part are added (for example about 1% of the value for strongly compressed JPEG photos). What photos
+cannot show (movement towards the camera, an uncorrected lens, a wrong scale, features narrower than the subset) is listed with every result.</p>
+
+<h2 id="ridge">3 · Finding bands: a ridge filter, not a strain cutoff <span class="std n">StrainLink</span></h2>
+<p>A shear band is a <b>narrow ridge</b> of high strain. Across a ridge the strain curves down sharply on both sides, so the second
+derivative across it is strongly negative. StrainLink computes the <b>Hessian</b> (the matrix of second derivatives) of the strain map
+at several smoothing scales and keeps, at each point, the strongest scale-normalised response:</p>
+<div class="eq">R = max over σ of &nbsp;σ² · max(0, −λ<sub>min</sub>(σ))</div>
+<p>Here λ<sub>min</sub> is the most negative eigenvalue of the Hessian at scale σ, and σ runs over band widths from 5 mm to 80 mm.
+Narrow, localised bands respond strongly; broad, diffuse deformation before a band forms responds weakly. This is a known
+technique in image analysis (ridge and vessel detection); applying it to DIC strain maps of soil tests is what StrainLink adds.</p>
+<p>A point is part of a band if its ridge response stands out from the map's own noise: at least 8 robust standard deviations above the
+median (and at least 3% of the strongest ridge). A lower, second threshold (half the first, <b>hysteresis</b>) keeps a band continuous
+where it weakens briefly. The cutoff is therefore set by the data's noise, not chosen by the user on the strain value.</p>
+
+<h2 id="separate">4 · Separating bands that cross or meet <span class="std n">StrainLink</span></h2>
+<p>The crest line of each ridge is reduced to a one-pixel-wide skeleton and turned into a graph: <b>junctions</b> (branch points) and
+<b>branches</b> (the curves between them). Then:</p>
+<ol>
+  <li>Short spurs, which are artefacts of skeletonising, are removed.</li>
+  <li>Two junctions a few pixels apart are merged: that is how a skeleton represents two bands crossing in an X.</li>
+  <li>At every junction, branches are paired by continuation: the two whose directions are most nearly opposite pass straight through.</li>
+  <li>Paired branches are chained into whole bands; pieces broken by a small data gap are rejoined only where one continues the other smoothly.</li>
+</ol>
+<p>A band is then labelled by where it starts: from the wall toe (the main failure band, <b>band 1</b>), the wall top (<b>R</b>, radial)
+or the wall face (<b>I</b>, intermediate). Tests without a wall label bands as zones.</p>
+
+<h2 id="measure">5 · Measuring a band <span class="std n">StrainLink</span></h2>
+<ul>
+  <li><b>Centreline:</b> the crest line, at sub-grid precision.</li>
+  <li><b>Width:</b> the full width at half the band's peak strain.</li>
+  <li><b>Ends (tip):</b> where the band becomes twice as wide as its core, or its peak falls below 35% of its median peak.</li>
+  <li><b>Lift-off angle:</b> the band's direction over its first 50 mm from the wall toe, with its uncertainty; if the 95% range exceeds ±3° it is flagged.</li>
+  <li><b>Surface reach:</b> because the top ~2 band widths cannot be fully resolved, reaching the surface is confirmed only once the band is traced to within half a width of the top of the data.</li>
+</ul>
+
+<h2 id="shape">6 · Band shape <span class="std n">StrainLink</span></h2>
+<p>Earth-pressure theory describes failure surfaces as straight lines, logarithmic spirals, or a log-spiral followed by a straight line.
+StrainLink fits all three to the centreline written as tangent angle θ against arc length s. A log-spiral has curvature that falls
+with distance:</p>
+<div class="eq">κ(s) = κ<sub>0</sub> / (1 + k|κ<sub>0</sub>|s) &nbsp;⇒&nbsp; θ(s) = α + sign(κ<sub>0</sub>) · ln(1 + k|κ<sub>0</sub>|s) / k</div>
+<p>The models are compared with the <b>Bayesian Information Criterion</b> (BIC), which rewards a good fit but penalises extra parameters.
+Neighbouring centreline points are not independent, so the BIC counts one point per band width; otherwise the most complex model
+would always win on noise. If two models are nearly tied, the shape is reported as uncertain.</p>
+
+<h2 id="mechanism">7 · Shear band or crack? <span class="std n">StrainLink</span></h2>
+<p>Across any localisation zone the two sides move relative to each other. StrainLink measures this <b>displacement jump</b> at 1.5 and
+3 zone widths on each side and extrapolates it to the centreline, which removes the smooth background deformation. The jump is split
+into a part along the zone (slip) and a part across it (opening): sliding means a shear band, opening means a crack.</p>
+
+<h2 id="track">8 · Following each band through the test <span class="std n">StrainLink</span></h2>
+<ul>
+  <li>Bands in two photos are the same band if the shorter centreline lies within 2 band widths of the longer one, so a growing band keeps its identity.</li>
+  <li>A band missed in up to 5 photos in a row (hovering at the detection threshold) continues its track. Without this, one band on an 801-photo real test was reported as 67 separate zones; now it is one.</li>
+  <li><b>Onset</b> is the first photo from which the band is seen in 2 consecutive photos, so one noisy photo cannot set it.</li>
+</ul>
+
+<h2 id="geometry">9 · Failure-zone geometry <span class="std n">StrainLink</span></h2>
+<p>From the main band and the surface, StrainLink measures the angles at the start of the band (α<sub>1</sub>) and where it meets the
+surface (α<sub>2</sub>), the length L, the wedge area A, and the affected zone out to the band's half-maximum edge. Each is combined as the
+median over the last 5% of photos, with a 95% range. Near the surface the band is trusted only below a layer equal to 2 band widths plus the
+measurement's own resolution (half a subset plus half the strain window), because the DIC cannot resolve strain closer to the edge than that.
+When the band curves evenly from the wall, α<sub>1</sub> is taken from a parabola's tangent instead of a straight-line fit.</p>
+
+<h2 id="flags">10 · Review flags instead of silent errors <span class="std n">StrainLink</span></h2>
+<p>Each measurement carries flags when it may be unreliable: near a data gap, partly through points rebuilt after lost correlation, low contrast,
+an uncertain shape, a wide angle range, a surface reach not yet confirmed. In validation, a result outside tolerance that carries no flag is
+counted as a <b>silent error</b>, the failure mode the design aims to eliminate.</p>
+
+<h2 id="sensors">11 · Linking bands to sensors <span class="std n">StrainLink</span></h2>
+<p>Load, displacement and pressure logger files are matched to the photos' clock through the measured wall push, and box friction from a
+calibration run is subtracted. Links between soil events and sensor events are tested, not assumed: for example "each pressure cell
+softens when band 1's tip reaches its level" is tested with a regression and an exact permutation test, and screening many sensor and soil
+pairs uses frame-to-frame changes with false-discovery-rate control. Every finding is graded and shown with its evidence.</p>
+
+<h2 id="validation">Validation</h2>
+<p>All parts are tested against data with exactly known answers before use on real tests. Main results (synthetic, generated by StrainLink's own test generators):</p>
+<table>
+  <tr><th>Test</th><th>Result</th></tr>
+  <tr><td>Band detection, 192 photos (loose, medium, dense sand, crossing bands; 4 noise levels)</td><td>Recall 100% (loose, medium), 90% (dense), 88–94% with crossing bands; 0–2 false bands per set</td></tr>
+  <tr><td>Band shape (same sweep)</td><td>Correct in 130 of 131 photos</td></tr>
+  <tr><td>Main band lift-off angle (same sweep)</td><td>Median error below 0.1°</td></tr>
+  <tr><td>Silent errors (same sweep)</td><td>0, 0, 0 and 1 per 48 photos at the four noise levels</td></tr>
+  <tr><td>Whole-test known-answer checks, full wall test matrix (loose, medium, dense sand; photos and video)</td><td>408 of 412 within tolerance; the 4 misses were all flagged; 0 silent errors</td></tr>
+  <tr><td>The demo test on this page</td><td>55 of 55 checks within tolerance (lift-off 9.9° vs 9.7°, length 679 vs 680 mm, area within 0.1%)</td></tr>
+  <tr><td>Plates: crack and shear band (any-object mode)</td><td>17 of 17 checks each; type identified correctly</td></tr>
+</table>
+<p>On real data: on a Brazilian disc test, StrainLink found the crack in the same photo as DICe (displacement agreement R² 0.94–0.97);
+on a published passive retaining-wall test, the failure-zone angles and length fell within their 95% ranges of the reported values, while
+the area is about 9% low and still under investigation. Real-data validation is the main gap, and test data are welcome.</p>
+
+<h2 id="limits">Limits</h2>
+<ul>
+  <li>2D only: movement towards or away from the camera reads as strain.</li>
+  <li>Bands narrower than about the subset plus the strain window are widened; the reported width is then an upper bound.</li>
+  <li>The thin layer just below the soil surface cannot be resolved.</li>
+  <li>Detection settings were tuned on synthetic tests; unusual materials may need adjustment.</li>
+</ul>
+
+<h2 id="glossary">Glossary</h2>
+<dl class="gloss">
+  <dt>DIC (digital image correlation)</dt><dd>Measuring how a surface moves by tracking its speckle pattern between photos.</dd>
+  <dt>Subset</dt><dd>A small square of the photo that is tracked as one piece.</dd>
+  <dt>IC-GN</dt><dd>Inverse compositional Gauss-Newton: the standard, fast way to find each subset's new position and deformation.</dd>
+  <dt>ZNSSD</dt><dd>The match score used: how similar two subsets look, ignoring brightness and contrast changes.</dd>
+  <dt>Shape function</dt><dd>How a subset is allowed to deform while being matched (move, stretch, shear).</dd>
+  <dt>Shear band</dt><dd>A narrow zone where soil slides; it shows as a thin line of high shear strain.</dd>
+  <dt>Segmentation</dt><dd>Splitting an image into meaningful parts; here, finding which points belong to which band.</dd>
+  <dt>Hessian, eigenvalue</dt><dd>The second derivatives of the strain map; their most negative eigenvalue measures how sharply the strain peaks across a line.</dd>
+  <dt>Hysteresis threshold</dt><dd>A high threshold to start a band and a lower one to continue it, so bands do not break where they weaken.</dd>
+  <dt>BIC</dt><dd>A score for choosing between models that penalises unnecessary complexity.</dd>
+  <dt>Permutation test</dt><dd>Checking whether a link is real by shuffling the data many times and seeing how often chance gives as strong a link.</dd>
+</dl>
+<p style="margin-top:40px">Source code: <a href="https://github.com/abdkmx/StrainLink">github.com/abdkmx/StrainLink</a> (MIT). The band steps are in <code>src/strainlink/bands/</code>, the geometry in <code>src/strainlink/general/geometry.py</code>. Corrections and critique are welcome as GitHub issues.</p>
+</main>
+</div>
+<footer>© StrainLink contributors · MIT licence · <a href="index.html">Home</a></footer>
+</body>
+</html>
