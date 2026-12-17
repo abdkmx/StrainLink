@@ -29,6 +29,10 @@ def main(argv: list[str] | None = None) -> int:
     demo = sub.add_parser("demo", help="create a synthetic demo test (known answers)")
     demo.add_argument("folder")
     demo.add_argument("--preset", choices=["loose", "medium", "dense"], default="medium")
+    demo.add_argument("--dilation", type=float, default=0.0, metavar="DEG",
+                      help="dilation angle of the main band (degrees; default 0)")
+    demo.add_argument("--dilation-until", type=float, default=None, metavar="MM",
+                      help="wall push after which the band stops dilating (default: never)")
     rep = sub.add_parser("report", help="rebuild the HTML report of an analysed project")
     rep.add_argument("project")
     exp = sub.add_parser("export", help="export every field of every photo (CSV files or one MATLAB file)")
@@ -72,7 +76,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "demo":
         from .synth.demo import DemoSpec, make_demo
-        path = make_demo(args.folder, DemoSpec(preset=args.preset), progress=lambda f, m: _progress("Demo", f, m))
+        path = make_demo(args.folder, DemoSpec(preset=args.preset, dilation_deg=args.dilation,
+                                               dilation_until_mm=args.dilation_until), progress=lambda f, m: _progress("Demo", f, m))
         print(f"Demo project: {path}  (SYNTHETIC DATA)")
         return 0
     if args.command == "check":

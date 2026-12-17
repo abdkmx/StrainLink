@@ -25,6 +25,10 @@ Two widths are reported per station, neither needing a band edge: the full
 width at half the strain peak above the local background, and the distance
 over which the displacement rises from 10% to 90% of its total jump across the
 band (taken along the direction the two sides separate in).
+
+For shear bands the dilation angle is reported through the test: how much the
+sides move apart per unit of slip (incremental, with a 95% range), and the
+overall angle from the total opening and slip.
 """
 
 from __future__ import annotations
@@ -54,6 +58,13 @@ CSV_MAX_PHOTOS = 100
 # The 10-90% slip width is only defined when the jump stands out from the scatter
 # of the outer profile parts by this factor.
 MIN_JUMP_TO_SCATTER = 3.0
+# Dilation angle: from the change of opening against the change of slip over recent photos,
+# taken over at least this many photos and this much new slip (in grid spacings), so a
+# single noisy photo pair cannot set it.
+DILATION_MIN_PHOTOS = 5
+DILATION_MIN_SLIP_GRID = 0.2
+# A zone whose jump is mostly opening is a crack; a dilation angle is not defined for it.
+SHEAR_JUMP_MAX_DEG = 45.0
 QUANTITIES = ("gamma", "u_along_mm", "u_across_mm")
 
 
@@ -201,6 +212,53 @@ def _station_metrics(offsets, gamma, along, across, half_length) -> dict:
     }
 
 
+def dilation_series(slip: np.ndarray, opening: np.ndarray, min_slip_mm: float) -> tuple[np.ndarray, np.ndarray]:
+    """Incremental dilation angle (degrees) and its 95% half-range at each photo.
+
+    tan(psi) = d(opening) / d(slip): the slope of opening against slip, fitted over the
+    latest photos that add at least min_slip_mm of slip (and DILATION_MIN_PHOTOS photos).
+    Positive = the band dilates (its sides move apart as they slide); negative = it contracts.
+    """
+    from scipy import stats
+
+    n = len(slip)
+    psi, half = np.full(n, np.nan), np.full(n, np.nan)
+    ok = np.isfinite(slip) & np.isfinite(opening)
+    for k in range(n):
+        if not ok[k]:
+            continue
+        j = k
+        while j > 0 and ok[j - 1] and (k - j + 1 < DILATION_MIN_PHOTOS or abs(slip[k] - slip[j]) < min_slip_mm):
+            j -= 1
+        x, y = np.abs(slip[j:k + 1]), opening[j:k + 1]
+        if len(x) < DILATION_MIN_PHOTOS or np.ptp(x) < min_slip_mm:
+            continue
+        fit = stats.linregress(x, y)
+        psi[k] = np.degrees(np.arctan(fit.slope))
+        t = stats.t.ppf(0.975, len(x) - 2)
+        spread = t * fit.stderr if np.isfinite(fit.stderr) else 0.0
+        half[k] = 0.5 * np.degrees(np.arctan(fit.slope + spread) - np.arctan(fit.slope - spread))
+    return psi, half
+
+
+def _add_dilation(summary: pd.DataFrame, grid_spacing_mm: float) -> pd.DataFrame:
+    """Dilation angle per band and station through the test (shear bands only)."""
+    summary["dilation_deg"] = np.nan
+    summary["dilation_ci95_deg"] = np.nan
+    if summary.empty:
+        return summary
+    key = summary["station"].astype(str)
+    for (band, station), rows in summary.groupby([summary["band"], key]):
+        rows = rows.sort_values("photo")
+        psi, half = dilation_series(rows["slip_mm"].to_numpy(float), rows["opening_mm"].to_numpy(float),
+                                    DILATION_MIN_SLIP_GRID * grid_spacing_mm)
+        crack = np.abs(rows["jump_angle_deg"].to_numpy(float)) > SHEAR_JUMP_MAX_DEG
+        psi[crack], half[crack] = np.nan, np.nan
+        summary.loc[rows.index, "dilation_deg"] = psi
+        summary.loc[rows.index, "dilation_ci95_deg"] = half
+    return summary
+
+
 def export_profiles(results_dir: str | Path, window: Window) -> dict:
     """Write band_profiles.npz, band_profiles.csv, band_profiles_summary.csv and
     band_profiles.json into a finished results folder; return the json metadata."""
@@ -282,7 +340,7 @@ def export_profiles(results_dir: str | Path, window: Window) -> dict:
                             "median_width_mm": width}
 
     np.savez_compressed(results_dir / "band_profiles.npz", **arrays)
-    summary = pd.DataFrame(summary_rows)
+    summary = _add_dilation(pd.DataFrame(summary_rows), window.grid_spacing_mm)
     summary.to_csv(results_dir / "band_profiles_summary.csv", index=False, float_format="%.6g")
     csv_photos = _csv_photos(n)
     _write_long_csv(results_dir / "band_profiles.csv", arrays, meta_bands, push, csv_photos)
@@ -307,6 +365,14 @@ def export_profiles(results_dir: str | Path, window: Window) -> dict:
             "jump_width_10_90_mm": "distance over which the displacement, taken along the jump direction, rises "
                                    "from 10% to 90% of the jump (only when the jump is at least 3x the scatter "
                                    "outside the band)",
+            "dilation_deg": "incremental dilation angle psi of a shear band: tan(psi) = change of opening / change "
+                            "of slip over the latest photos adding at least "
+                            f"{DILATION_MIN_SLIP_GRID:g} grid spacings of slip (and {DILATION_MIN_PHOTOS} photos). "
+                            "Positive = dilating, negative = contracting. Not given for cracks "
+                            f"(jump more than {SHEAR_JUMP_MAX_DEG:g} deg from the band). jump_angle_deg is the overall "
+                            "(secant) angle: total opening / total slip.",
+            "dilation_ci95_deg": "95% half-range of dilation_deg from the scatter of the fit (random part only: on "
+                                 "synthetic tests with a known angle the median was about 1 deg low)",
             "max_slip_gradient": "largest |d u_along / d offset| across the band (engineering shear strain)",
         },
         "bands": meta_bands,

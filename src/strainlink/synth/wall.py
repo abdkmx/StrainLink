@@ -100,6 +100,21 @@ class WallTestSpec:
     max_displacement_mm: float = 60.0
     secondary: tuple[SecondaryBand, ...] = ()
     shape: ShapeLabel = "composite"
+    # Dilatancy of band-1: while the wedge slides along the band it also moves away from it
+    # (towards the wedge side), tan(dilation) mm per mm of slip, until the wall has moved
+    # dilation_until_mm; after that it slides parallel (critical state, no volume change).
+    # The sliding itself is unchanged, so the soil at the wall still moves with the wall.
+    dilation_deg: float = 0.0
+    dilation_until_mm: float = np.inf
+
+    def dilation_at(self, delta: float) -> float:
+        """Incremental dilation angle of band-1 (degrees) at wall displacement delta."""
+        return self.dilation_deg if delta <= self.dilation_until_mm else 0.0
+
+    def slip_components(self, delta: float) -> tuple[float, float]:
+        """Cumulative wedge movement along band-1 and away from it (mm) after a push delta:
+        the dilation angle integrated over the push."""
+        return delta, min(delta, self.dilation_until_mm) * np.tan(np.radians(self.dilation_deg))
 
     @property
     def exit_angle(self) -> float:
@@ -313,8 +328,12 @@ class WallExperiment:
         drag = np.exp(-np.clip(x, 0.0, None) / WALL_DRAG_MM)
         direction = (1.0 - drag)[..., None] * tangent + drag[..., None] * np.array([1.0, 0.0])
         direction /= np.linalg.norm(direction, axis=-1, keepdims=True)
-        ux = delta * mobilised * direction[..., 0]
-        uz = delta * mobilised * direction[..., 1]
+        # Dilatancy: part of the movement is directed away from the band (towards the wedge,
+        # the left of the band direction).
+        along, away = spec.slip_components(delta)
+        away = away * (1.0 - drag)  # none at the wall itself: the soil there moves with the wall
+        ux = mobilised * (along * direction[..., 0] - away * direction[..., 1])
+        uz = mobilised * (along * direction[..., 1] + away * direction[..., 0])
 
         for band in spec.secondary:
             slip = self._secondary_slip(band, delta)

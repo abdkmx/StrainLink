@@ -265,6 +265,16 @@ footer nav a { color:var(--muted); margin-left:22px; }
         <code>_summary.csv</code>, <code>.json</code>.</p>
     </div>
 
+    <h3 style="margin:48px 0 6px;color:var(--ink);font-size:22px">New in 0.4.1: the dilation angle of every band</h3>
+    <p style="max-width:860px;margin:0 0 14px">Dense sand expands as it shears: the two sides of a band move apart while they slide. The
+      <b>dilation angle ψ</b> measures this, and it controls how much stronger dense sand is than loose sand. StrainLink now measures ψ at every
+      station along each band, through the whole test, with a 95% range.</p>
+    <div class="figure">
+      <img src="img/dilation.png" alt="Measured dilation angle through a synthetic test where the band dilates at 12 degrees and then stops" loading="lazy">
+      <p class="caption">Synthetic wall test analysed from its photos, with a band set to dilate at 12° until 35 mm of push and then shear at
+        constant volume. StrainLink finds 11.0° while it dilates and −0.9° afterwards (all 57 known-answer checks pass).</p>
+    </div>
+
     <h3 style="margin:48px 0 6px;color:var(--ink);font-size:22px">Step by step, compared with typical DIC software</h3>
     <table class="ctable">
       <tr><th>Step</th><th>Typical DIC software</th><th>StrainLink</th></tr>
@@ -275,6 +285,7 @@ footer nav a { color:var(--muted); margin-left:22px; }
       <tr><td>Shear band or crack?</td><td class="no">Judged by eye</td><td class="yes">Measured from how the two sides move: sliding or opening</td></tr>
       <tr><td>When it formed</td><td class="no">Scroll through the photos</td><td class="yes">Onset found automatically and confirmed in consecutive photos</td></tr>
       <tr><td>Band thickness and gradient</td><td class="no">Not reported</td><td class="yes">Strain and displacement profiles across every band, with the DIC window, for checking numerical models</td></tr>
+      <tr><td>Dilation of the band</td><td class="no">Not reported</td><td class="yes">Dilation angle ψ at every station through the test, with a 95% range</td></tr>
       <tr><td>Failure-zone geometry</td><td class="no">Measured by hand on a plot</td><td class="yes">Angles, length, area and width, each with a 95% range</td></tr>
       <tr><td>Doubtful results</td><td class="no">Shown like any other number</td><td class="yes">Flagged for review; never shown as fact</td></tr>
       <tr><td>Sensors (load, pressure)</td><td class="no">Plotted separately</td><td class="yes">Clocks matched to the photos; links to the bands tested statistically</td></tr>

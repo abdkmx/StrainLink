@@ -16,6 +16,8 @@ picture and the surface heaves, exactly as in a real rig.
 
 from __future__ import annotations
 
+import dataclasses
+
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -58,6 +60,9 @@ class DemoSpec:
     # instead of the generated grains, and a note on where it came from.
     texture_pixels: np.ndarray | None = None
     texture_source: str = ""
+    # Dilatancy of band-1 (degrees) and the wall push after which it stops (critical state).
+    dilation_deg: float = 0.0
+    dilation_until_mm: float | None = None
 
 
 def _frame(spec: DemoSpec, wall_height: float) -> tuple[WallFrame, tuple[int, int]]:
@@ -105,7 +110,9 @@ def make_demo(folder: str | Path, spec: DemoSpec | None = None,
     spec = spec or DemoSpec()
     folder = Path(folder)
     (folder / "images").mkdir(parents=True, exist_ok=True)
-    experiment = WallExperiment(preset(spec.preset))
+    experiment = WallExperiment(dataclasses.replace(
+        preset(spec.preset), dilation_deg=spec.dilation_deg,
+        dilation_until_mm=spec.dilation_until_mm if spec.dilation_until_mm is not None else np.inf))
     sensors: SensorSpec = sensor_preset(spec.preset)
     sensors = SensorSpec(**{**sensors.__dict__, "camera_interval_s": spec.push_step_mm / sensors.push_rate_mm_s,
                             **({"max_push_mm": spec.max_push_mm} if spec.max_push_mm else {})})
@@ -148,6 +155,8 @@ def make_demo(folder: str | Path, spec: DemoSpec | None = None,
         "shape": [t.shape for t in truths],
         "length_mm": [t.length_mm for t in truths],
         "area_mm2": [t.area_mm2 for t in truths],
+        "dilation_deg": spec.dilation_deg,
+        "dilation_until_mm": spec.dilation_until_mm,
         "bands": [[{"name": b.name, "label": b.label, "points": b.centreline[::20].round(2).tolist()} for b in t.bands]
                   for t in truths],
     }

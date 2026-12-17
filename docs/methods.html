@@ -58,6 +58,7 @@ footer { border-top:1px solid var(--line); padding:32px 28px 48px; font-size:14p
   <a href="#separate">4 · Separating bands</a>
   <a href="#measure">5 · Measuring a band</a>
   <a href="#profiles">5b · Profiles across a band</a>
+  <a href="#dilation">5c · Dilation angle</a>
   <a href="#shape">6 · Band shape</a>
   <a href="#mechanism">7 · Shear or crack</a>
   <a href="#track">8 · Tracking</a>
@@ -165,6 +166,22 @@ are recovered to 0.01% and the 10–90% width within 1%.</figcaption></figure>
 up to 100 evenly spaced photos), <code>band_profiles_summary.csv</code> (widths, slip and opening per photo, band and station) and
 <code>band_profiles.json</code> (the window and every sign convention). For results analysed with an older version, run
 <code>strainlink profiles project.json</code>.</p>
+
+<h2 id="dilation">5c · Dilation angle <span class="std n">StrainLink</span></h2>
+<p>Dense sand expands when it shears: the grains have to ride over each other, so the two sides of a band move apart while they slide.
+Loose sand does the opposite and contracts. After enough slip both reach the <b>critical state</b>, where they shear at constant volume.
+The <b>dilation angle ψ</b> measures this: tan ψ is how far the sides move apart for each millimetre of slip. It is a key soil property:
+dense sand's extra strength over loose sand comes largely from dilation, and numerical models need ψ as an input.</p>
+<ul>
+  <li>At every station along a band, StrainLink fits the change of <b>opening</b> against the change of <b>slip</b> over the latest photos
+    (at least 5 photos and a fifth of a grid spacing of new slip). The slope gives ψ, and the scatter of the fit gives its 95% range.</li>
+  <li>Positive ψ = the band dilates; negative = it contracts; 0 = critical state. The overall angle (total opening ÷ total slip) is also given.</li>
+  <li>ψ is reported for shear bands only. For a crack (mostly opening) a dilation angle has no meaning.</li>
+</ul>
+<figure style="margin:16px 0"><img src="img/dilation.png" alt="Measured dilation angle against the true value" style="width:100%;border:1px solid var(--line);border-radius:12px" loading="lazy">
+<figcaption style="font-size:13px;color:var(--muted);margin-top:6px">Synthetic test analysed from its photos: true ψ 12° until 35 mm of push, then 0.
+Measured: 11.0° and −0.9°. On an exact straight band (no images) ψ is recovered within 0.1°. On curved synthetic bands the median was about 1° low;
+the 95% range covers the random part only.</figcaption></figure>
 
 <h2 id="shape">6 · Band shape <span class="std n">StrainLink</span></h2>
 <p>Earth-pressure theory describes failure surfaces as straight lines, logarithmic spirals, or a log-spiral followed by a straight line.

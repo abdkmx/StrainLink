@@ -207,6 +207,13 @@ def _strain_figures(results_dir: Path, summary: dict) -> list[tuple[str, str]]:
     return figures
 
 
+def _axis_label(results_dir: Path) -> str:
+    """The loading axis of the test, as the report's other figures name it."""
+    summary = json.loads((results_dir / "summary.json").read_text(encoding="utf-8"))
+    axis = summary.get("axis") or {}
+    return axis.get("label") or "Wall push (mm)"
+
+
 def profile_section(results_dir: Path, band: str | None = None) -> str:
     """Profiles across one band at the last photo where it was seen (band_profiles.*), or ''."""
     meta_path = results_dir / "band_profiles.json"
@@ -226,7 +233,14 @@ def profile_section(results_dir: Path, band: str | None = None) -> str:
         return ""
     k = int(seen[-1])
     count = meta["bands"][name]["stations"]
-    fig, axes = plt.subplots(1, 2, figsize=(10, 3.0))
+    import pandas as pd
+    table = pd.read_csv(results_dir / "band_profiles_summary.csv")
+    stations = table[(table.band == name) & (table.station.astype(str) != "mean")]
+    psi = (stations.groupby("push_mm")["dilation_deg"].agg(["median", lambda v: v.quantile(0.25),
+                                                            lambda v: v.quantile(0.75)]).dropna()
+           if "dilation_deg" in stations else pd.DataFrame())
+    show_psi = len(psi) >= 3
+    fig, axes = plt.subplots(1, 3 if show_psi else 2, figsize=(13 if show_psi else 10, 3.0))
     for i in range(count):
         axes[0].plot(offsets, 100 * gamma[k, i], color=MUTED, lw=0.6, alpha=0.5)
         axes[1].plot(offsets, along[k, i], color=MUTED, lw=0.6, alpha=0.5)
@@ -235,13 +249,26 @@ def profile_section(results_dir: Path, band: str | None = None) -> str:
     axes[1].plot(offsets, across[k, count], color=ACCENT, lw=1.8, label="across the band (opening)")
     axes[0].set_ylabel("Shear strain γmax (%)")
     axes[1].set_ylabel("Displacement (mm)")
-    for ax in axes:
+    for ax in axes[:2]:
         ax.set_xlabel("Distance from the centreline (mm)")
         ax.legend(fontsize=7.5, frameon=False)
         _style_axes(ax)
+    psi_text = ""
+    if show_psi:
+        push = psi.index.to_numpy(float)
+        axes[2].fill_between(push, psi.iloc[:, 1], psi.iloc[:, 2], color=ACCENT, alpha=0.15, lw=0,
+                             label="middle half of the stations")
+        axes[2].plot(push, psi["median"], color=INK, lw=1.6, label="median of the stations")
+        axes[2].axhline(0, color=MUTED, lw=0.8)
+        axes[2].set_xlabel(_axis_label(results_dir))
+        axes[2].set_ylabel("Dilation angle ψ (°)")
+        axes[2].legend(fontsize=7.5, frameon=False)
+        _style_axes(axes[2])
+        peak = psi["median"].idxmax()
+        psi_text = (f"Dilation angle ψ (how far the sides move apart per unit of slip): peak "
+                    f"{psi['median'].max():.1f}° at {peak:.1f}, {psi['median'].iloc[-1]:.1f}° at the end; positive = the "
+                    f"band dilates, 0 = constant volume (critical state). ")
     fig.tight_layout()
-    import pandas as pd
-    table = pd.read_csv(results_dir / "band_profiles_summary.csv")
     row = table[(table.band == name) & (table.photo == k) & (table.station.astype(str) == "mean")]
     r = row.iloc[0] if len(row) else None
     window = meta["window"]["resolution_mm"]
@@ -251,7 +278,7 @@ def profile_section(results_dir: Path, band: str | None = None) -> str:
                f"{_num(r.opening_mm, 2, 'mm')}. ")
     return (f"<h2>Profiles across {html.escape(name)} (photo {k})</h2>"
             f'<img src="data:image/png;base64,{_png(fig)}">'
-            f'<p class="meta">Grey: each station along the band; black and blue: their mean. {numbers}'
+            f'<p class="meta">Grey: each station along the band; black and blue: their mean. {numbers}{psi_text}'
             f"Every profile is the true one smoothed by the DIC window (±{window:.1f} mm): smooth a simulation the "
             f"same way before comparing. All photos and stations are in band_profiles.npz / .csv, with the "
             f"conventions in band_profiles.json.</p>")

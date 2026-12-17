@@ -21,6 +21,7 @@ strain map, which general DIC programs leave to the user:
 - **Failure-zone geometry:** angles, length, area and width, each with a 95% range.
 - **Profiles across every band:** strain, slip and opening against distance from the centreline,
   exported with the DIC window so numerical models of localisation can be compared directly.
+- **Dilation angle:** how much each band dilates or contracts as it slides, through the test, with a 95% range.
 - **Review flags** on doubtful results, and an uncertainty on every displacement and strain.
 - **Sensor fusion:** logger clocks matched to the photos; soil-sensor links tested statistically.
 

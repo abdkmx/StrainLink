@@ -24,6 +24,11 @@ TOL_LIFT_OFF_DEG = 3.0
 TOL_LENGTH_MM = 20.0
 TOL_AREA_FRACTION = 0.05
 TOL_TIP_REACH_MM = 2.0
+TOL_DILATION_DEG = 2.0
+# Dilation is checked from this far along band-1 (next to the wall the generator turns the
+# movement horizontal) and from this many mm of push after the band reaches the surface.
+DILATION_FROM_S_MM = 100.0
+DILATION_SETTLE_MM = 3.0
 # A lift-off with a stated uncertainty above this is flagged for review by the detector.
 LIFT_OFF_REVIEW_SIGMA_DEG = 1.5
 # Truth: band-1 counts as "appeared" once its developed length reaches this (as the detector's minimum length).
@@ -167,6 +172,8 @@ def compare(project_dir: str | Path) -> dict:
                                 shape_true, "same" if ok else "different", "same label", ok or ambiguous,
                                 "different, but flagged for your review" if (ambiguous and not ok) else ""))
 
+    checks += _dilation_checks(project_dir, truth, p)
+
     # --- correlation engine ---
     events = {e["key"]: e for e in summary["correlation"]["events"]}
     for cell, true_reach in truth.get("pt_band_tip_pass_mm", {}).items():
@@ -188,6 +195,43 @@ def compare(project_dir: str | Path) -> dict:
                             flagged=unresolved))
 
     return _result(checks, truth)
+
+
+def _dilation_checks(project_dir: Path, truth: dict, primary: dict) -> list[Check]:
+    """Dilation angle of band-1, for synthetic tests generated with one.
+
+    Uses band-1 stations from DILATION_FROM_S_MM along the band up to one profile reach
+    before the first secondary band joins it: the generator moves the block beyond a
+    secondary band along that band, which is not band-1's own dilation."""
+    psi_true = truth.get("dilation_deg") or 0.0
+    table_path = project_dir / "results" / "band_profiles_summary.csv"
+    if not psi_true or not table_path.exists():
+        return []
+    import pandas as pd
+    table = pd.read_csv(table_path)
+    meta = json.loads((project_dir / "results" / "band_profiles.json").read_text(encoding="utf-8"))
+    reach = meta["bands"].get("band-1", {}).get("half_length_mm", 0.0)
+    band = table[(table.band == "band-1") & (table.station.astype(str) != "mean")]
+    last = band[band.photo == band.photo.max()]
+    joins = [np.asarray(b["points"], dtype=float)[-1] for b in truth["bands"][-1] if b["name"] != "band-1"]
+    s_join = min((float(last.s_mm.iloc[np.argmin(np.hypot(last.x_mm - j[0], last.z_mm - j[1]))]) for j in joins),
+                 default=np.inf)
+    usable = band[(band.s_mm >= DILATION_FROM_S_MM) & (band.s_mm <= s_join - reach)]
+    start = (primary.get("surface_reached_mm") or 0.0) + DILATION_SETTLE_MM
+    until = truth.get("dilation_until_mm")
+    checks = []
+    phases = [("while dilating", start, (until - 1.0) if until else np.inf, psi_true)]
+    if until:
+        phases.append(("after it stops (critical state)", until + 2 * DILATION_SETTLE_MM, np.inf, 0.0))
+    for label, lo, hi, expected in phases:
+        rows = usable[(usable.push_mm >= lo) & (usable.push_mm <= hi)].dilation_deg.dropna()
+        if rows.empty:
+            continue
+        found = float(rows.median())
+        checks.append(Check("Slip surface (band-1)", f"Dilation angle {label}", f"{found:.1f}°", f"{expected:.1f}°",
+                            f"{found - expected:+.1f}°", f"±{TOL_DILATION_DEG:.0f}°",
+                            abs(found - expected) <= TOL_DILATION_DEG))
+    return checks
 
 
 def _result(checks: list[Check], truth: dict) -> dict:
