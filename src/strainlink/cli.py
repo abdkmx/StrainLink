@@ -1,4 +1,4 @@
-"""Command line: `strainlink app | run | demo | report`.
+"""Command line: `strainlink app | run | demo | report | export | profiles | check`.
 
 The desktop app is the main way to use StrainLink; the command line is for
 scripting and batch processing of many tests.
@@ -34,6 +34,9 @@ def main(argv: list[str] | None = None) -> int:
     exp = sub.add_parser("export", help="export every field of every photo (CSV files or one MATLAB file)")
     exp.add_argument("project")
     exp.add_argument("--format", choices=["csv", "mat"], default="csv")
+    prof = sub.add_parser("profiles", help="export strain and displacement profiles across every band "
+                                           "(for comparing with numerical models)")
+    prof.add_argument("project")
     chk = sub.add_parser("check", help="compare an analysed synthetic test with its known answers")
     chk.add_argument("project")
     ml = sub.add_parser("ml-zones", help="run the experimental AI failure-zone model on an analysed project")
@@ -86,6 +89,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "export":
         from .export import export
         print(export(Path(args.project).parent / "results", args.format))
+        return 0
+    if args.command == "profiles":
+        from .bands.profiles import export_profiles, window_for_results
+        from .pipeline import load_project
+        results = Path(args.project).parent / "results"
+        meta = export_profiles(results, window_for_results(results, load_project(args.project)))
+        print(f"Profiles across {len(meta['bands'])} band(s) written to {results}/band_profiles.* "
+              f"(DIC window {meta['window']['resolution_mm']:.1f} mm)")
         return 0
     if args.command == "report":
         from . import report

@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from .. import __version__
-from ..report import INK, STYLE, _num, _png, _style_axes, accuracy_section, findings_section
+from ..report import INK, STYLE, _num, _png, _style_axes, accuracy_section, findings_section, profile_section
 from .events import MODE_NAMES
 
 MODE_COLOURS = {"opening": "#e8590c", "shear": "#7048e8", "mixed": "#1098ad", "": INK}
@@ -195,6 +195,7 @@ def build_general(results_dir: Path, summary: dict) -> Path:
 <h2>Shear strain and localisation zones at key moments</h2>
 <p class="meta">Zone colours: orange = crack (the sides open), violet = shear band (the sides slide), teal = mixed.</p>
 <div class="grid">{maps}</div>
+{profile_section(results_dir)}
 <h2>Methods</h2>
 <p class="meta">The object is found automatically as the textured, in-focus area. Displacements by digital image correlation (IC-GN, ZNSSD,
 incremental Lagrangian tracking); lost-correlation gaps refilled from the displacement on both sides; strains: Green–Lagrange components and

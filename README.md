@@ -19,6 +19,8 @@ strain map, which general DIC programs leave to the user:
 - **Mechanism:** shear band or crack, from the displacement jump across the zone.
 - **Tracking:** each band followed through the test, with a confirmed onset.
 - **Failure-zone geometry:** angles, length, area and width, each with a 95% range.
+- **Profiles across every band:** strain, slip and opening against distance from the centreline,
+  exported with the DIC window so numerical models of localisation can be compared directly.
 - **Review flags** on doubtful results, and an uncertainty on every displacement and strain.
 - **Sensor fusion:** logger clocks matched to the photos; soil-sensor links tested statistically.
 

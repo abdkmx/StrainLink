@@ -253,6 +253,18 @@ footer nav a { color:var(--muted); margin-left:22px; }
       </div>
     </div>
 
+    <h3 style="margin:48px 0 6px;color:var(--ink);font-size:22px">New in 0.4: profiles across every band</h3>
+    <p style="max-width:860px;margin:0 0 14px">A band has no sharp edge, so StrainLink also exports what numerical models of localisation can be
+      checked against: the strain and the displacement across each band, at stations along it, in every photo. The DIC
+      measurement window is exported with them, so a simulation can be smoothed the same way and compared directly.</p>
+    <div class="figure">
+      <img src="img/profiles.png" alt="Strain and slip profiles across the main band, with the true band and the true band smoothed by the DIC window" loading="lazy">
+      <p class="caption">Same synthetic test, last photo. Left: shear strain across band 1 at 7 stations (grey) and their mean. Right: slip across
+        the band. The true band is 20 mm wide; smoothed by StrainLink's DIC window it should look like the blue dashed line, and the measured profile
+        follows it (slip width 10–90%: 29.3 mm measured, 29.7 mm predicted). Files: <code>band_profiles.csv</code>, <code>.npz</code>,
+        <code>_summary.csv</code>, <code>.json</code>.</p>
+    </div>
+
     <h3 style="margin:48px 0 6px;color:var(--ink);font-size:22px">Step by step, compared with typical DIC software</h3>
     <table class="ctable">
       <tr><th>Step</th><th>Typical DIC software</th><th>StrainLink</th></tr>
@@ -262,6 +274,7 @@ footer nav a { color:var(--muted); margin-left:22px; }
       <tr><td>Shape of the band</td><td class="no">Not reported</td><td class="yes">Straight, log-spiral or both, chosen by a statistical test</td></tr>
       <tr><td>Shear band or crack?</td><td class="no">Judged by eye</td><td class="yes">Measured from how the two sides move: sliding or opening</td></tr>
       <tr><td>When it formed</td><td class="no">Scroll through the photos</td><td class="yes">Onset found automatically and confirmed in consecutive photos</td></tr>
+      <tr><td>Band thickness and gradient</td><td class="no">Not reported</td><td class="yes">Strain and displacement profiles across every band, with the DIC window, for checking numerical models</td></tr>
       <tr><td>Failure-zone geometry</td><td class="no">Measured by hand on a plot</td><td class="yes">Angles, length, area and width, each with a 95% range</td></tr>
       <tr><td>Doubtful results</td><td class="no">Shown like any other number</td><td class="yes">Flagged for review; never shown as fact</td></tr>
       <tr><td>Sensors (load, pressure)</td><td class="no">Plotted separately</td><td class="yes">Clocks matched to the photos; links to the bands tested statistically</td></tr>

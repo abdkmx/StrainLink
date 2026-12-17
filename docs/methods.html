@@ -57,6 +57,7 @@ footer { border-top:1px solid var(--line); padding:32px 28px 48px; font-size:14p
   <a href="#ridge">3 · Finding bands</a>
   <a href="#separate">4 · Separating bands</a>
   <a href="#measure">5 · Measuring a band</a>
+  <a href="#profiles">5b · Profiles across a band</a>
   <a href="#shape">6 · Band shape</a>
   <a href="#mechanism">7 · Shear or crack</a>
   <a href="#track">8 · Tracking</a>
@@ -141,6 +142,29 @@ or the wall face (<b>I</b>, intermediate). Tests without a wall label bands as z
   <li><b>Lift-off angle:</b> the band's direction over its first 50 mm from the wall toe, with its uncertainty; if the 95% range exceeds ±3° it is flagged.</li>
   <li><b>Surface reach:</b> because the top ~2 band widths cannot be fully resolved, reaching the surface is confirmed only once the band is traced to within half a width of the top of the data.</li>
 </ul>
+
+<h2 id="profiles">5b · Profiles across a band <span class="std n">StrainLink</span></h2>
+<p>A shear band has no sharp edge: movement fades from the sliding soil into the still soil around it. So besides the width,
+StrainLink exports the full profiles across every band, which is what numerical models of localisation can be checked against.</p>
+<ul>
+  <li><b>Stations</b> are placed at fixed distances along the band from its start (a 1-2-5 spacing giving about 10 stations), so the same
+    station is followed from photo to photo. A mean profile along the whole band is added.</li>
+  <li>At each station, the <b>maximum shear strain</b> and the <b>displacement along the band (slip)</b> and <b>across it (opening)</b> are sampled
+    along the normal, out to 3 band widths each side. Points where correlation was lost stay as gaps; nothing is filled in.</li>
+  <li>Two widths that need no edge: the width at half the strain peak, and the distance over which the displacement rises from
+    10% to 90% of its total jump, taken along the direction the two sides separate in (so it works for cracks too). The direction of
+    the jump is also given: 0° is pure sliding, 90° pure opening.</li>
+  <li><b>The DIC window is exported with the profiles.</b> Every measured profile is the true one smoothed over the subset and the strain-fit
+    window. To compare a simulation, smooth it the same way.</li>
+</ul>
+<figure style="margin:16px 0"><img src="img/profiles.png" alt="Measured strain and slip profiles across the main band" style="width:100%;border:1px solid var(--line);border-radius:12px" loading="lazy">
+<figcaption style="font-size:13px;color:var(--muted);margin-top:6px">Synthetic test, true band 20 mm wide. Seen through the DIC window its slip
+width should be 29.7 mm; StrainLink measures 29.3 mm. On separate exact tests (a straight shear band and a crack, displacement given directly) the slip and opening
+are recovered to 0.01% and the 10–90% width within 1%.</figcaption></figure>
+<p>Files in the results folder: <code>band_profiles.npz</code> (every photo and station), <code>band_profiles.csv</code> (the same as a table;
+up to 100 evenly spaced photos), <code>band_profiles_summary.csv</code> (widths, slip and opening per photo, band and station) and
+<code>band_profiles.json</code> (the window and every sign convention). For results analysed with an older version, run
+<code>strainlink profiles project.json</code>.</p>
 
 <h2 id="shape">6 · Band shape <span class="std n">StrainLink</span></h2>
 <p>Earth-pressure theory describes failure surfaces as straight lines, logarithmic spirals, or a log-spiral followed by a straight line.

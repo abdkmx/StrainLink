@@ -27,6 +27,7 @@ import pandas as pd
 
 from . import __version__, correlate, mechanics, sync
 from .bands import DetectionSettings, detect_bands
+from .bands.profiles import Window, export_profiles
 from .bands.track import TestBands, track
 from .calib import WallFrame
 from .dic import DICSettings, Grid, load_grayscale, track_sequence
@@ -276,6 +277,10 @@ def _run_wall(project_path: str | Path, project: dict, progress: Progress | None
                         valid=tracked.valid.reshape((n,) + grid.shape), push_mm=timeline.frame_push_mm)
     (out_dir / "bands.json").write_text(json.dumps(_bands_json(per_frame), default=_json_default), encoding="utf-8")
     frames_table.to_csv(out_dir / "per_photo.csv", index=False)
+    profile_flags = _export_band_profiles(out_dir, Window(
+        resolution_mm=settings.subset_radius * frame.mm_per_px + (window // 2) * spacing,
+        subset_mm=(2 * settings.subset_radius + 1) * frame.mm_per_px, strain_window_points=window,
+        grid_spacing_mm=spacing))
     summary = RunSummary(
         project=project.get("name", Path(project_path).stem), synthetic=bool(project.get("synthetic", False)),
         version=__version__, finished=time.strftime("%Y-%m-%d %H:%M:%S"), seconds=time.perf_counter() - started,
@@ -287,7 +292,7 @@ def _run_wall(project_path: str | Path, project: dict, progress: Progress | None
         bands=_history_json(history),
         correlation={"findings": [f.as_dict() for f in corr.findings],
                      "events": [asdict(e) for e in corr.events], "warnings": corr.warnings},
-        flags=_flags(history, mech, timeline, sequence.time_source) + _link_flags(corr.findings),
+        flags=_flags(history, mech, timeline, sequence.time_source) + _link_flags(corr.findings) + profile_flags,
     )
     # How accurate the measured fields are, stated with the results.
     statement = _clean(measurement_accuracy(out_dir, project, sequence.paths, sequence.time_source))
@@ -420,6 +425,16 @@ def _history_json(history: TestBands) -> dict:
                "length_mm": [b.length_mm for b in t.bands], "width_mm": [b.width_mm for b in t.bands]}
               for t in history.tracks]
     return _clean({"primary": primary, "tracks": tracks})
+
+
+def _export_band_profiles(out_dir: Path, window: Window) -> list[str]:
+    """Strain and displacement profiles across every band (band_profiles.*). A failure here
+    must not lose the rest of the analysis, so it becomes a review note instead."""
+    try:
+        export_profiles(out_dir, window)
+        return []
+    except Exception as error:  # noqa: BLE001 - reported to the user, analysis continues
+        return [f"Profiles across the bands could not be exported ({error}). The other results are unaffected."]
 
 
 def _bands_json(per_frame) -> list:

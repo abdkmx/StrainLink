@@ -28,14 +28,16 @@ from scipy import ndimage
 
 from .. import __version__, correlate
 from ..bands import DetectionSettings, detect_bands
+from ..bands.profiles import Window
 from ..bands.track import BandTrack, _secondary_tracks
 from ..calib import WallFrame
 from ..dic import DICSettings, Grid, track_sequence
 from ..dic.mask import MIN_FILL as MIN_SUBSET_FILL, SubsetMask
 from ..io.images import load_sequence
 from ..io.sensors import Channel
-from ..pipeline import (LazyImages, Progress, ProjectError, _clean, _json_default, _load_sensor_files, _resolve,
-                        accuracy_flags, corrected_images, load_project, measurement_accuracy)
+from ..pipeline import (LazyImages, Progress, ProjectError, _clean, _export_band_profiles, _json_default,
+                        _load_sensor_files, _resolve, accuracy_flags, corrected_images, load_project,
+                        measurement_accuracy)
 from ..strain import compute_strain, fill_displacement_gaps, measures
 from .events import MODE_NAMES, channel_events, zone_events
 from .findings import formation_order, zone_growth
@@ -282,6 +284,9 @@ def run(project_path: str | Path, progress: Progress | None = None) -> dict:
           "points": b.points.round(3), "width_mm": b.width_mm, "flags": b.flags} for b in fb.bands if names[k][id(b)]]
         for k, fb in enumerate(per_frame)]), default=_json_default), encoding="utf-8")
     frames.to_csv(out_dir / "per_photo.csv", index=False)
+    profile_flags = _export_band_profiles(out_dir, Window(
+        resolution_mm=resolution_mm, subset_mm=(2 * settings.subset_radius + 1) * mm_per_px,
+        strain_window_points=int(dic_cfg.get("strain_window", DEFAULT_STRAIN_WINDOW)), grid_spacing_mm=spacing))
     statement = measurement_accuracy(out_dir, project, sequence.paths, sequence.time_source)
     summary = _clean({
         "kind": "general", "project": project.get("name", Path(project_path).stem),
@@ -304,7 +309,7 @@ def run(project_path: str | Path, progress: Progress | None = None) -> dict:
                         "events": [asdict(e) for e in s_events + o_events], "warnings": warnings},
         "accuracy": statement,
         "flags": (_flags(per_frame, timing, sequence.time_source, sequence.paths, tracks) + _marker_flags(marker_result)
-                  + _geometry_flags(geometry) + accuracy_flags(statement)),
+                  + _geometry_flags(geometry) + accuracy_flags(statement) + profile_flags),
     })
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=1, default=_json_default), encoding="utf-8")
     report(STAGES[6], 1.0, "Done")

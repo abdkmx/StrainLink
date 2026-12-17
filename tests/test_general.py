@@ -79,6 +79,11 @@ def test_small_crack_test_end_to_end(small_crack_test):
     assert checks["Direction of the zone"]["ok"]
     assert checks["Zone appears at"]["ok"]
     assert all(c["ok"] for item, c in checks.items() if item.startswith("Strain"))
+    # Profiles across the zone are exported, and the crack reads as opening, not sliding.
+    assert not any("Profiles across the bands" in f for f in summary["flags"])
+    profiles = pd.read_csv(small_crack_test / "results" / "band_profiles_summary.csv")
+    last = profiles[(profiles.photo == profiles.photo.max()) & (profiles.station.astype(str) == "mean")]
+    assert len(last) and last.jump_angle_deg.abs().max() > 60
 
 
 def test_object_findings_without_a_logger():

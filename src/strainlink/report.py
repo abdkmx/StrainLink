@@ -207,6 +207,56 @@ def _strain_figures(results_dir: Path, summary: dict) -> list[tuple[str, str]]:
     return figures
 
 
+def profile_section(results_dir: Path, band: str | None = None) -> str:
+    """Profiles across one band at the last photo where it was seen (band_profiles.*), or ''."""
+    meta_path = results_dir / "band_profiles.json"
+    if not meta_path.exists():
+        return ""
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if not meta["bands"]:
+        return ""
+    data = np.load(results_dir / "band_profiles.npz")
+    # The band to show: the one asked for, else the one with the most stations (the longest).
+    name = band if band in meta["bands"] else max(meta["bands"], key=lambda b: meta["bands"][b]["stations"])
+    key = name.replace("/", "_")
+    gamma, along, across = (data[f"{key}__{q}"] for q in ("gamma", "u_along_mm", "u_across_mm"))
+    offsets = data[f"{key}__offsets_mm"]
+    seen = np.flatnonzero(np.isfinite(gamma[:, -1]).any(axis=1))
+    if len(seen) == 0:
+        return ""
+    k = int(seen[-1])
+    count = meta["bands"][name]["stations"]
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.0))
+    for i in range(count):
+        axes[0].plot(offsets, 100 * gamma[k, i], color=MUTED, lw=0.6, alpha=0.5)
+        axes[1].plot(offsets, along[k, i], color=MUTED, lw=0.6, alpha=0.5)
+    axes[0].plot(offsets, 100 * gamma[k, count], color=INK, lw=1.8, label="mean along the band")
+    axes[1].plot(offsets, along[k, count], color=INK, lw=1.8, label="along the band (slip)")
+    axes[1].plot(offsets, across[k, count], color=ACCENT, lw=1.8, label="across the band (opening)")
+    axes[0].set_ylabel("Shear strain γmax (%)")
+    axes[1].set_ylabel("Displacement (mm)")
+    for ax in axes:
+        ax.set_xlabel("Distance from the centreline (mm)")
+        ax.legend(fontsize=7.5, frameon=False)
+        _style_axes(ax)
+    fig.tight_layout()
+    import pandas as pd
+    table = pd.read_csv(results_dir / "band_profiles_summary.csv")
+    row = table[(table.band == name) & (table.photo == k) & (table.station.astype(str) == "mean")]
+    r = row.iloc[0] if len(row) else None
+    window = meta["window"]["resolution_mm"]
+    numbers = ("" if r is None else
+               f"Strain width (half maximum) {_num(r.gamma_fwhm_mm, 1, 'mm')}; displacement width (10–90%) "
+               f"{_num(r.jump_width_10_90_mm, 1, 'mm')}; slip {_num(r.slip_mm, 2, 'mm')}, opening "
+               f"{_num(r.opening_mm, 2, 'mm')}. ")
+    return (f"<h2>Profiles across {html.escape(name)} (photo {k})</h2>"
+            f'<img src="data:image/png;base64,{_png(fig)}">'
+            f'<p class="meta">Grey: each station along the band; black and blue: their mean. {numbers}'
+            f"Every profile is the true one smoothed by the DIC window (±{window:.1f} mm): smooth a simulation the "
+            f"same way before comparing. All photos and stations are in band_profiles.npz / .csv, with the "
+            f"conventions in band_profiles.json.</p>")
+
+
 def build(results_dir: str | Path) -> Path:
     """Write results/report.html from a finished analysis and return its path."""
     results_dir = Path(results_dir)
@@ -263,6 +313,7 @@ def build(results_dir: str | Path) -> Path:
 <h2>Primary slip surface (band-1) over the test</h2>
 <img src="data:image/png;base64,{_band_figure(summary)}">
 <h2>Shear strain at key moments</h2><div class="grid">{strain_html}</div>
+{profile_section(results_dir, "band-1")}
 <h2>Methods</h2>
 <p class="meta">Displacements by digital image correlation (IC-GN, ZNSSD, incremental Lagrangian tracking); maximum shear strain γmax = ε1 − ε2 (Hencky);
 shear bands by multi-scale ridge detection with non-maximum suppression, junction-graph tracing and sub-grid centrelines;
